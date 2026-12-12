@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ego Crusher</title>
+<meta name="claude:search" content="A one-button flappy-style arcade game built to be frustrating. Tap to flap through narrow gaps; every crash gets a taunt, an ego meter drains, and the game restarts automatically in repeat mode. Similar to Flappy Bird or other rage games.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+  --bg:#fff1e6; --panel:#ffffff; --ink:#2b1a14; --muted:#7a5b4f;
+  --bird:#d62828; --pipe:#c8372d; --accent:#c8372d; --ego:#2e9e5b;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#1c1210; --panel:#2a1b17; --ink:#fbeee6; --muted:#c4a597;
+    --bird:#ff4b4b; --pipe:#ff5a4d; --accent:#ff5a4d; --ego:#4cd685;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#1c1210; --panel:#2a1b17; --ink:#fbeee6; --muted:#c4a597;
+  --bird:#ff4b4b; --pipe:#ff5a4d; --accent:#ff5a4d; --ego:#4cd685;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px);height:100%}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+  font-family:Impact,"Arial Narrow Bold","Trebuchet MS",sans-serif;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:12px;
+  touch-action:manipulation;user-select:none}
+h1{margin:0;font-size:1.8rem;letter-spacing:.03em;font-weight:normal}
+#bar{display:flex;justify-content:space-between;gap:10px;width:min(380px,100%);font-size:1rem}
+#ego{width:min(380px,100%);height:14px;border:2px solid var(--ink);border-radius:8px;overflow:hidden;background:var(--panel)}
+#egofill{height:100%;width:100%;background:var(--ego);transition:width .4s}
+#wrap{position:relative;width:min(380px,100%)}
+canvas{width:100%;height:auto;aspect-ratio:3/4;background:var(--panel);border:3px solid var(--ink);border-radius:14px;display:block;cursor:pointer}
+#msg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:20px;border-radius:14px;background:color-mix(in srgb,var(--panel) 90%,transparent);pointer-events:none}
+#msg h2{margin:0;font-size:1.7rem;font-weight:normal;color:var(--accent)}
+#msg p{margin:0;font-family:"Trebuchet MS",system-ui,sans-serif;color:var(--muted);max-width:26ch;line-height:1.4}
+#restartBtn{pointer-events:auto;margin-top:6px;font:inherit;font-size:1.2rem;padding:10px 28px;border:0;border-radius:999px;background:var(--accent);color:#fff;cursor:pointer}
+#restartBtn:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.hide{display:none!important}
+#hint{font-family:"Trebuchet MS",system-ui,sans-serif;font-size:.85rem;color:var(--muted);text-align:center}
+#customizeNote{position:fixed;left:max(22px,calc((100vw - 1120px)/2));top:50%;transform:translateY(-50%);width:190px;padding:14px 0 14px 16px;border-left:5px solid var(--accent);font-family:"Trebuchet MS",system-ui,sans-serif;z-index:1}
+#customizeNote strong{display:block;color:var(--accent);font-size:.95rem;letter-spacing:.07em;text-transform:uppercase;line-height:1.35}
+#customizeNote p{margin:8px 0 0;color:var(--muted);font-size:.82rem;line-height:1.55}
+#settingsBar{width:min(380px,100%);display:flex;justify-content:flex-end}
+#settingsBtn{display:inline-flex;align-items:center;gap:8px;font:inherit;font-size:.95rem;border:1px solid color-mix(in srgb,var(--ink) 25%,transparent);border-radius:999px;padding:9px 15px;background:var(--panel);color:var(--ink);cursor:pointer;box-shadow:0 2px 8px #00000012}
+#settingsBtn:hover{border-color:var(--accent)}
+#settingsBtn:focus-visible,#customizer button:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+#customizer{width:min(520px,100%);display:grid;grid-template-columns:145px minmax(0,1fr);align-items:stretch;gap:16px;padding:16px;background:var(--panel);border:1px solid color-mix(in srgb,var(--ink) 20%,transparent);border-radius:14px;font-family:"Trebuchet MS",system-ui,sans-serif;box-shadow:0 8px 28px #00000018}
+#customizer[hidden]{display:none}
+#settingsIntro{border-left:5px solid var(--accent);padding:10px 0 10px 13px;margin:0;font-family:"Trebuchet MS",system-ui,sans-serif;display:flex;flex-direction:column;justify-content:center;background:color-mix(in srgb,var(--accent) 7%,transparent);border-radius:0 10px 10px 0}
+#settingsIntro strong{display:block;font-size:.9rem;letter-spacing:.08em;line-height:1.35;text-transform:uppercase;color:var(--accent)}
+#settingsIntro p{margin:8px 0 0;color:var(--muted);font-size:.8rem;line-height:1.5}
+#settingsControls{display:grid;gap:10px;min-width:0}
+#settingsHeading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#settingsHeading h2{margin:0;font-size:1.05rem}
+#closeSettings{background:transparent!important;color:var(--ink)!important;font-size:1.2rem!important;padding:3px 8px!important}
+.setting small{color:var(--muted)}
+.setting{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#customizer label{font-weight:bold}
+#customizer input[type="file"]{max-width:100%;font-size:.8rem}
+#customizer input[type="range"]{width:130px;accent-color:var(--accent)}
+#customizer button{font:inherit;border:0;border-radius:8px;padding:7px 12px;background:var(--accent);color:white;cursor:pointer}
+@media(max-width:760px){#customizeNote{position:static;transform:none;width:min(380px,100%);margin:0 auto 6px;padding:8px 0 8px 12px}}
+@media(max-width:460px){#customizer{grid-template-columns:1fr;gap:12px}#settingsIntro{min-height:95px}}
+</style>
+</head>
+<body>
+<aside id="customizeNote"><strong>Customize your game</strong><p>Add your own face or hit sound. Open Settings to make Ego Crusher yours.</p></aside>
+<h1>Ego Crusher</h1>
+<div id="bar"><span>Score: <span id="score">0</span></span><span>Best: <span id="best">0</span></span><span>Fails: <span id="fails">0</span></span></div>
+<div id="ego" title="Your ego"><div id="egofill"></div></div>
+<div id="wrap">
+  <canvas id="c" width="360" height="480" aria-label="Game board. Tap, click or press space to flap."></canvas>
+  <div id="msg">
+    <h2 id="mt">Think you’re good?</h2>
+    <p id="mp">Tap to flap through the gaps. It restarts by itself, Restart is up to you.</p>
+    <button id="restartBtn" class="hide">Restart</button>
+  </div>
+</div>
+<div id="settingsBar"><button type="button" id="settingsBtn" aria-expanded="false" aria-controls="customizer"><span aria-hidden="true">⚙</span> Settings</button></div>
+<div id="customizer" hidden aria-label="Game settings">
+  <aside id="settingsIntro"><strong>Make it yours</strong><p>Customize your game. Add your own face or choose a hit sound.</p></aside>
+  <div id="settingsControls">
+    <div id="settingsHeading"><h2>Game settings</h2><button type="button" id="closeSettings" aria-label="Close settings">✕</button></div>
+    <div class="setting">
+      <label for="photoUpload">Player photo</label>
+      <input type="file" id="photoUpload" accept="image/*">
+    </div>
+    <div class="setting">
+      <label for="hitSoundUpload">Hit sound</label>
+      <input type="file" id="hitSoundUpload" accept="audio/*">
+    </div>
+    <div class="setting">
+      <label for="soundVolume">Sound volume</label>
+      <input type="range" id="soundVolume" min="0" max="100" value="70">
+    </div>
+    <div class="setting">
+      <span id="photoStatus">Default player photo</span>
+      <button type="button" id="resetPhoto">Reset photo</button>
+      <button type="button" id="soundToggle">Sound ON</button>
+    </div>
+  </div>
+</div>
+<div id="hint">Tap, click or press Space to flap. After a crash: Restart button, right-click or R.</div>
+<script>
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+const W=cv.width,H=cv.height,$=id=>document.getElementById(id);
+const taunts=[
+ "That was embarrassing.","My grandma flaps better.","Skill issue.","Wow. Just wow.",
+ "So close. Not really.","Have you tried not crashing?","Your ego just took damage.",
+ "Bold strategy. It failed.","Gravity wins again.","Is your screen on?",
+ "Maybe the pipe moved?","Try using your fingers this time.","Impressive. Impressively bad.",
+ "Ego: critical.","That pipe didn’t even move."
+];
+let bird,pipes,score=0,best=0,fails=0,ego=100,state='ready',last,restartAt=0,frame=0;
+
+const faceImg=new Image();
+let customPhoto=false;
+// Settings panel: keep customization controls hidden until requested.
+function setSettingsOpen(open) {
+  $('customizer').hidden = !open;
+  $('settingsBtn').setAttribute('aria-expanded', String(open));
+  if (open) $('photoUpload').focus();
+}
+$('settingsBtn').addEventListener('click', () => setSettingsOpen($('customizer').hidden));
+$('closeSettings').addEventListener('click', () => { setSettingsOpen(false); $('settingsBtn').focus(); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('customizer').hidden) { setSettingsOpen(false); $('settingsBtn').focus(); } });
+
+// Player photo upload: the selected image replaces the default player image.
+let uploadedPhotoUrl = null;
+$('photoUpload').addEventListener('change', e => {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  if (!file.type.startsWith('image/')) {
+    alert('Please choose an image file.');
+    e.target.value = '';
+    return;
+  }
+  if (uploadedPhotoUrl) URL.revokeObjectURL(uploadedPhotoUrl);
+  uploadedPhotoUrl = URL.createObjectURL(file);
+  faceImg.onload = draw;
+  faceImg.onerror = () => alert('This image could not be loaded. Please choose another one.');
+  customPhoto = true;
+  faceImg.src = uploadedPhotoUrl;
+  $('photoStatus').textContent = file.name;
+});
+$('resetPhoto').addEventListener('click', () => {
+  if (uploadedPhotoUrl) URL.revokeObjectURL(uploadedPhotoUrl);
+  uploadedPhotoUrl = null;
+  $('photoUpload').value = '';
+  customPhoto = false;
+  $('photoStatus').textContent = 'Default player photo';
+  draw();
+});
+
+// Custom collision sound upload and controls.
+const hitSound = new Audio();
+let soundEnabled = true;
+$('hitSoundUpload').addEventListener('change', e => {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  if (!file.type.startsWith('audio/')) {
+    alert('Please choose an audio file.');
+    e.target.value = '';
+    return;
+  }
+  hitSound.src = URL.createObjectURL(file);
+  hitSound.volume = Number($('soundVolume').value) / 100;
+});
+$('soundVolume').addEventListener('input', e => {
+  hitSound.volume = Number(e.target.value) / 100;
+});
+$('soundToggle').addEventListener('click', () => {
+  soundEnabled = !soundEnabled;
+  $('soundToggle').textContent = soundEnabled ? 'Sound ON' : 'Sound OFF';
+});
+function playHitSound() {
+  if (!soundEnabled || !hitSound.src) return;
+  hitSound.currentTime = 0;
+  hitSound.play().catch(() => {});
+}
+
+function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim()}
+function ui(){
+  $('score').textContent=score;$('best').textContent=best;$('fails').textContent=fails;
+  $('egofill').style.width=ego+'%';
+}
+function reset(){
+  bird={x:90,y:H/2,vy:0,r:21};pipes=[];score=0;frame=0;
+  addPipe(W+40);addPipe(W+40+190);
+  ui();
+}
+function addPipe(x){
+  const gap=Math.max(100,135-score*2);
+  pipes.push({x,w:52,gapY:70+Math.random()*(H-140-gap),gap,passed:false});
+}
+function flap(){
+  if(state==='ready'){state='play';$('msg').classList.add('hide');last=performance.now();requestAnimationFrame(loop)}
+  if(state==='play'){bird.vy=-6.2}
+}
+function restart(){
+  $('restartBtn').classList.add('hide');
+  reset();state='play';$('msg').classList.add('hide');last=performance.now();
+  bird.vy=-6.2;requestAnimationFrame(loop);
+}
+let actx;
+function sadSound(){
+  try{
+    actx=actx||new (window.AudioContext||window.webkitAudioContext)();
+    const notes=[[311,.28],[294,.28],[277,.28],[262,.9]];
+    let t=actx.currentTime;
+    notes.forEach(([f,d],i)=>{
+      const o=actx.createOscillator(),g=actx.createGain();
+      o.type='sawtooth';
+      o.frequency.setValueAtTime(f,t);
+      if(i===3){o.frequency.linearRampToValueAtTime(f*0.9,t+d);}
+      g.gain.setValueAtTime(0.0001,t);
+      g.gain.exponentialRampToValueAtTime(0.18,t+0.04);
+      g.gain.exponentialRampToValueAtTime(0.0001,t+d);
+      o.connect(g);g.connect(actx.destination);
+      o.start(t);o.stop(t+d+0.05);
+      t+=d;
+    });
+  }catch(e){}
+}
+function die(){
+  state='dead';fails++;playHitSound();sadSound();
+  best=Math.max(best,score);
+  ego=Math.max(0,ego-8);
+  ui();draw();
+  $('mt').textContent=ego<=0?'Ego destroyed.':taunts[Math.floor(Math.random()*taunts.length)];
+  $('mp').textContent='Score '+score+'. Press Restart, right-click or hit R to try again.';
+  $('msg').classList.remove('hide');
+  $('restartBtn').classList.remove('hide');
+  if(ego<=0){ego=100;setTimeout(()=>{ui()},1500)}
+}
+function loop(t){
+  if(state!=='play')return;
+  const dt=Math.min((t-last)/16.67,2.5);last=t;frame++;
+  bird.vy+=0.38*dt;bird.y+=bird.vy*dt;
+  const sp=(2.4+score*0.08)*dt;
+  for(const p of pipes){
+    p.x-=sp;
+    if(!p.passed&&p.x+p.w<bird.x){p.passed=true;score++;ui()}
+    if(bird.x+bird.r>p.x&&bird.x-bird.r<p.x+p.w&&(bird.y-bird.r<p.gapY||bird.y+bird.r>p.gapY+p.gap)){die();return}
+  }
+  if(pipes[0].x+pipes[0].w<0){pipes.shift();addPipe(pipes[pipes.length-1].x+190)}
+  if(bird.y+bird.r>H||bird.y-bird.r<0){die();return}
+  draw();
+  requestAnimationFrame(loop);
+}
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle=css('--pipe');
+  for(const p of pipes){
+    ctx.fillRect(p.x,0,p.w,p.gapY);
+    ctx.fillRect(p.x,p.gapY+p.gap,p.w,H-p.gapY-p.gap);
+  }
+  ctx.save();
+  ctx.beginPath();ctx.arc(bird.x,bird.y,bird.r,0,Math.PI*2);ctx.clip();
+  if(customPhoto&&faceImg.complete&&faceImg.naturalWidth){ctx.drawImage(faceImg,bird.x-bird.r,bird.y-bird.r,bird.r*2,bird.r*2)}
+  else{ctx.fillStyle='#d62828';ctx.fill()}
+  ctx.restore();
+  ctx.beginPath();ctx.arc(bird.x,bird.y,bird.r,0,Math.PI*2);
+  ctx.lineWidth=3;ctx.strokeStyle=css('--bird');ctx.stroke();
+  ctx.fillStyle=css('--ink');
+  ctx.font='bold 40px Impact, sans-serif';ctx.textAlign='center';
+  if(state!=='ready')ctx.fillText(score,W/2,60);
+}
+addEventListener('keydown',e=>{if(e.code==='Space'||e.key==='ArrowUp'){e.preventDefault();if(!e.repeat)flap()}});
+cv.addEventListener('pointerdown',e=>{e.preventDefault();if(e.button===0)flap()});
+cv.addEventListener('contextmenu',e=>{e.preventDefault();if(state==='dead')restart()});
+$('restartBtn').addEventListener('click',()=>{if(state==='dead')restart()});
+addEventListener('keydown',e=>{if(e.key==='r'||e.key==='R'){if(state==='dead')restart()}});
+reset();draw();faceImg.onload=draw;
+</script>
+</body>
+</html>
